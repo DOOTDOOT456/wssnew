@@ -12,18 +12,20 @@ View and control your Windows desktop from any browser, anywhere.
 
 1. Install Python 3.9+ from [python.org](https://python.org) (check "Add to PATH")
 
-2. Install dependencies:
+2. RIGHT CLICK THE FOLDER AND CLICK OPEN CMD PROMPT
+
+3. Install dependencies:
    ```
    pip install -r requirements.txt
    ```
 
-3. Start the server:
+4. Start the server:
    ```
    python server.py
    ```
-   It will listen on `ws://0.0.0.0:8765`
+   It will listen on `wss://0.0.0.0:8765`
 
-4. Expose it to the internet. 
+5. Expose it to the internet. 
 
    
 
