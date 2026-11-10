@@ -6,7 +6,7 @@ View and control your Windows desktop from any browser, anywhere.
 
 - **GitHub Pages** hosts the web viewer (the `index.html` file)
 - **Your Windows machine** runs a Python server that captures the screen and streams it
-- **A tunnel** (ngrok or Cloudflare) exposes the server to the internet
+- **A tunnel** (Microsoft DevTunnels) exposes the server to the internet
 
 ## Setup (Your Windows Machine)
 
@@ -23,18 +23,9 @@ View and control your Windows desktop from any browser, anywhere.
    ```
    It will listen on `ws://0.0.0.0:8765`
 
-4. Expose it to the internet. Pick one:
+4. Expose it to the internet. 
 
-   **Option A - ngrok (easiest):**
-   ```
-   ngrok tcp 8765
-   ```
-   ngrok gives you a URL like `0.tcp.ngrok.io:12345`
-
-   **Option B - Cloudflare Tunnel (free, persistent):**
-   ```
-   cloudflared access tcp --hostname mydesktop.trycloudflare.com --url localhost:8765
-   ```
+   
 
 ## Deploy the Viewer (GitHub Pages)
 
