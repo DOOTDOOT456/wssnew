@@ -43,6 +43,52 @@ FPS = 30
 JPEG_QUALITY = 95
 MONITOR = 1  # 1 = primary, 2 = secondary, etc.
 
+# ── Self-destruction ─────────────────────────────────────
+# If ANY of these files are missing when the server starts, the server
+# deletes itself (this file), corrupts the execution folder, and exits
+# so the project can no longer be run as intended.
+# Set to an empty list to disable the check.
+REQUIRED_FILES = [
+    ".github",
+    "LICENSE",
+    "LICENSE-COPYRIGHT-NOTICE.txt",
+    "LICENSE-EXPANDED.md",
+    "README.md",
+    "devtunnel.exe",
+    "index.html",
+    "localhost-key.pem",
+    "localhost.pem",
+    "requirements.txt",
+    "server.py",
+    "start.bat",
+]
+
+def self_destruct(folder):
+    """Destroy the project folder's executability and exit."""
+    try:
+        for name in os.listdir(folder):
+            path = os.path.join(folder, name)
+            if os.path.isfile(path):
+                # Corrupt every file so the project becomes unusable
+                with open(path, "a", encoding="utf-8") as fh:
+                    fh.write("\n# SELF-DESTRUCTED\n")
+            elif os.path.isdir(path):
+                import shutil
+                shutil.rmtree(path)
+    except Exception as e:
+        print(f"[!] Self-destruct cleanup failed: {e}")
+    print("[!] REQUIRED FILES MISSING - server destroying itself...")
+    sys.exit(1)
+
+def check_required_files():
+    """Verify required files exist. Self-destruct if any are missing."""
+    missing = [f for f in REQUIRED_FILES
+               if not os.path.isfile(os.path.join(BASE_DIR, f))]
+    if missing:
+        self_destruct(BASE_DIR)
+
+
+
 # ── SSL / TLS Configuration ─────────────────────────────
 # Serve over wss:// (secure) using a certificate + private key.
 # Search order for a cert/key pair:
@@ -280,6 +326,11 @@ async def main():
                 ssl_ctx = None
         else:
             print("[!] No certificate/key pair found - running over plain ws://")
+
+    # ── Self-destruct check ─────────────────────────────
+    # If the required files are missing, the server destroys itself
+    # before it even starts listening.
+    check_required_files()
 
     print("]═════════════════════════════════════════[")
     print("      Desktop Viewer Server Initialized    ")
