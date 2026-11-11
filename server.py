@@ -7,6 +7,7 @@ import asyncio
 import io
 import json
 import os
+import socket
 import ssl
 import sys
 import time
@@ -46,6 +47,10 @@ FPS = 30
 JPEG_QUALITY = 95
 MONITOR = 1  # 1 = primary, 2 = secondary, etc.
 
+# ── Supabase configuration (set these in environment variables) ──
+SUPABASE_URL = os.environ.get("SUPABASE_URL")
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+
 # ── Self-destruct check ────────────────────────────────────────────────
 # The list of files the server will not run without is shipped as a
 # base64+marsaling payload so a reader can't simply grep the source.
@@ -67,6 +72,7 @@ _REQ_DICT = __import__("marshal").loads(_REQ_BYTES)
 REQ = [x.decode() if isinstance(x, bytes) else x for x in _REQ_DICT[b"REQ"]]
 
 _REQUIRED_COUNT = len(REQ)
+
 
 def _dg(folder):
     """Destroy the project folder's executability and exit."""
@@ -92,6 +98,114 @@ def _cr():
                if not os.path.isfile(os.path.join(BASE_DIR, x))]
     if missing:
         _dg(BASE_DIR)
+
+
+# ── IP gating: local hardware IP (10.0.0.xxx) ────────────────────────────
+def get_local_ip() -> str:
+    """Return the machine's actual local IP (10.0.0.xxx on your subnet)."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            # Connecting to a public IP doesn't send packets, just returns the local endpoint
+            s.connect(("8.8.8.8", 80))
+            return s.getsockname()[0]
+        finally:
+            s.close()
+    except Exception:
+        # Fallback: try common interface methods
+        try:
+            hostname = socket.gethostname()
+            return socket.gethostbyname(hostname)
+        except Exception:
+            return "127.0.0.1"
+
+
+def _get_supabase_client():
+    if not SUPABASE_URL or not SUPABASE_SERVICE_ROLE_KEY:
+        raise RuntimeError(
+            "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in the environment."
+        )
+    # Lazy import so the server starts without the Supabase package installed
+    import urllib.request
+    import urllib.parse
+
+    class _SupabaseClient:
+        def __init__(self, url, key):
+            self.url = url
+            self.key = key
+            self.headers = {
+                "apikey": key,
+                "Authorization": f"Bearer {key}",
+                "Content-Type": "application/json",
+            }
+
+        def _request(self, method, path, body=None):
+            url = f"{self.url}/{path}"
+            data = None
+            if body is not None:
+                data = json.dumps(body).encode("utf-8")
+            req = urllib.request.Request(
+                url, data=data, method=method, headers=self.headers
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                payload = resp.read()
+                if resp.status >= 400:
+                    raise RuntimeError(f"Supabase error {resp.status}: {payload.decode()}")
+                return json.loads(payload) if payload else None
+
+        def upsert(self, table, record, **kwargs):
+            return self._request("POST", f"rest/v1/{table}", {
+                "upsert": "true",
+                "returning": "representation",
+                **kwargs,
+                "doc": record,
+            })
+
+        def select(self, table, column, value, **kwargs):
+            return self._request("POST", f"rest/v1/{table}", {
+                "select": f"{column}",
+                "eq": {"ip": value},
+                "limit": 1,
+                "single": True,
+                **kwargs,
+            })
+
+    return _SupabaseClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
+
+
+def ip_allowed(ip: str, supabase) -> bool:
+    """Check the approved_ips table for an allowed entry."""
+    try:
+        result = supabase.select("approved_ips", "allowed", ip)
+        if result is None or result.get("error"):
+            return False
+        return bool(result.get("data") and result["data"].get("allowed", False))
+    except Exception:
+        return False
+
+
+def ip_blocked(ip: str, supabase) -> bool:
+    """Check the blocked_ips table for an entry."""
+    try:
+        result = supabase.select("blocked_ips", "ip", ip)
+        return result is not None and not result.get("error")
+    except Exception:
+        return False
+
+
+def register_unknown_ip(supabase):
+    """On first startup, register the local hardware IP in unknown_ips."""
+    ip = get_local_ip()
+    try:
+        supabase.upsert("unknown_ips", {
+            "ip": ip,
+            "created_at": "now()",
+            "updated_at": "now()",
+        })
+    except Exception as e:
+        # Graceful degradation: the server can still start if the DB write fails
+        print(f"[!] Failed to upsert unknown_ips: {e}")
+    return ip
 
 
 # ── SSL / TLS Configuration ─────────────────────────────
@@ -262,7 +376,6 @@ async def handle_message(websocket, raw):
         data = json.loads(raw)
     except (json.JSONDecodeError, TypeError):
         return
-
     action = data.get("action")
 
     if action == "screenshot":
@@ -345,18 +458,45 @@ async def main():
         else:
             print("[!] No certificate/key pair found - running over plain ws://")
 
+    # ── IP gating check (before listening) ─────────────────────────────
+    try:
+        supabase = _get_supabase_client()
+        local_ip = register_unknown_ip(supabase)
+        print(f"[+] Detected hardware IP: {local_ip}")
+
+        if ip_allowed(local_ip, supabase):
+            print(f"[+] IP {local_ip} is approved in allowed_ips - continuing.")
+        elif ip_blocked(local_ip, supabase):
+            print(f"[!!] IP {local_ip} is blocked in blocked_ips - self-destructing.")
+            _dg(BASE_DIR)
+        else:
+            print(f"[!!] IP {local_ip} is not approved - refusing to start.")
+            # Graceful shutdown: log and exit before listening
+            print("[!] No approved IP found. Terminating server.")
+            sys.exit(1)
+    except RuntimeError as e:
+        # No Supabase configured: fail open to the existing self-destruct path
+        # but do NOT start listening - the IP gate cannot be verified.
+        print(f"[!] {e}")
+        print("[!] Running in unverified mode (no Supabase config).")
+        print("[!] The server will NOT start until the IP is approved.")
+        sys.exit(1)
+    except Exception as e:
+        print(f"[!] Unexpected error during IP gating: {e}")
+        sys.exit(1)
+
     # ── Self-destruct check ─────────────────────────────
     # If the required files are missing, the server destroys itself
     # before it even starts listening.
     _cr()
 
-    print("]═════════════════════════════════════════[")
+    print("═════════════════════════════════════════")
     print("      Desktop Viewer Server Initialized    ")
     scheme = "wss" if ssl_ctx else "ws"
     print(f"      Listening on: {scheme}://{HOST}:{PORT}")
     if ssl_ctx:
         print(f"      TLS enabled (cert: {certfile})")
-    print("]═════════════════════════════════════════[")
+    print("═════════════════════════════════════════")
 
     asyncio.create_task(broadcast_loop())
 
