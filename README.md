@@ -6,7 +6,7 @@ View and control your Windows desktop from any browser, anywhere.
 
 - **GitHub Pages** hosts the web viewer (the `index.html` file)
 - **Your Windows machine** runs a Python server that captures the screen and streams it
-- **A tunnel** (Microsoft DevTunnels) exposes the server to the internet
+- **A tunnel** (Cloudflared QUIC tunnels) exposes the server to the internet
 
 ## Setup (Your Windows Machine)
 
