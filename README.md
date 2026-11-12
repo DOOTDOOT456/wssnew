@@ -26,7 +26,8 @@ View and control your Windows desktop from any browser, anywhere.
    It will listen on `wss://0.0.0.0:8765`
 
 5. download 64-BIT EXECUTABLE From (https://developers.cloudflare.com/tunnel/downloads/)
-   <img src="blob:chrome-untrusted://media-app/ff84b361-158b-453e-b2e2-edec21c6d76a" alt="Screenshot 2026-11-12 9.14.39 AM.png"/><img width="646" height="135" alt="image" src="https://github.com/user-attachments/assets/cfdacaef-ecf2-48fa-ad19-5debf8a642a0" />
+   <img src="blob:chrome-untrusted://media-app/7e37ef90-a059-47d1-bf74-a9ee91e3cc5a" alt="Screenshot 2026-11-12 9.14.39 AM.png"/><img width="646" height="135" alt="image" src="https://github.com/user-attachments/assets/df190c33-de80-40af-b665-23fd7dd11f0f" />
+
 6. put it in the folder this is in
 
 
