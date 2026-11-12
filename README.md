@@ -11,24 +11,26 @@ View and control your Windows desktop from any browser, anywhere.
 ## Setup (Your Windows Machine)
 
 1. Install Python 3.9+ from [python.org](https://python.org) (check "Add to PATH")
+2. <img src="blob:chrome-untrusted://media-app/550eb11b-c358-495c-be47-c0c030897302" alt="Screenshot 2026-11-12 11.16.14 AM.png"/><img width="474" height="299" alt="image" src="https://github.com/user-attachments/assets/11b7d922-76d7-4f86-aecc-ccd4e261d7d6" />
 
-2. RIGHT CLICK THE FOLDER AND CLICK OPEN CMD PROMPT
 
-3. Install dependencies:
+3. RIGHT CLICK THE FOLDER AND CLICK OPEN CMD PROMPT
+
+4. Install dependencies:
    ```
    pip install -r requirements.txt
    ```
 
-4. Start the server:
+5. Start the server:
    ```
    python server.py
    ```
    It will listen on `wss://0.0.0.0:8765`
 
-5. download 64-BIT EXECUTABLE From (https://developers.cloudflare.com/tunnel/downloads/)
+6. download 64-BIT EXECUTABLE From (https://developers.cloudflare.com/tunnel/downloads/)
    <img src="blob:chrome-untrusted://media-app/7e37ef90-a059-47d1-bf74-a9ee91e3cc5a" alt="Screenshot 2026-11-12 9.14.39 AM.png"/><img width="646" height="135" alt="image" src="https://github.com/user-attachments/assets/df190c33-de80-40af-b665-23fd7dd11f0f" />
 
-6. put it in the folder this is in.
+7. put it in the folder this is in.
 7.CONNECTION
 8. make sure you connect with this(wss://*.trycloudflare.com)
 9. NOT THIS (https://*.trycloudflare.com)
