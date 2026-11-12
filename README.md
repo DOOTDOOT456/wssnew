@@ -28,7 +28,10 @@ View and control your Windows desktop from any browser, anywhere.
 5. download 64-BIT EXECUTABLE From (https://developers.cloudflare.com/tunnel/downloads/)
    <img src="blob:chrome-untrusted://media-app/7e37ef90-a059-47d1-bf74-a9ee91e3cc5a" alt="Screenshot 2026-11-12 9.14.39 AM.png"/><img width="646" height="135" alt="image" src="https://github.com/user-attachments/assets/df190c33-de80-40af-b665-23fd7dd11f0f" />
 
-6. put it in the folder this is in
+6. put it in the folder this is in.
+7.CONNECTION
+8. make sure you connect with this(wss://*.trycloudflare.com)
+9. NOT THIS (https://*.trycloudflare.com)
 
 
 ## Deploy the Viewer (GitHub Pages)
@@ -41,7 +44,7 @@ View and control your Windows desktop from any browser, anywhere.
 
 1. Open the GitHub Pages URL in your browser
 2. Enter the WebSocket URL from your tunnel:
-   - Devtunnel: `wss://<tunnel_id>.usw2.devtunnels.ms:8765/`
+   - clodflared quick tunnel: `wss://*.trycloudflare.com`
 3. Click **Connect**
 4. You'll see your live desktop! You can click, type, scroll, and move the mouse.
 
